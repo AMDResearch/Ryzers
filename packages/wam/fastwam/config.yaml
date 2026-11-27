@@ -1,0 +1,36 @@
+# Copyright(C) 2026 Advanced Micro Devices, Inc. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+build_arguments:
+- "FASTWAM_COMMIT=45d8e1458921d83f8ad6cf9ce993d371208dabd0"
+
+environment_variables:
+# Set HF_TOKEN on the host before running for faster (authenticated) downloads.
+- 'HF_TOKEN=${HF_TOKEN:-}'
+- 'HF_HUB_ENABLE_HF_TRANSFER=${HF_HUB_ENABLE_HF_TRANSFER:-0}'
+- "DIFFSYNTH_MODEL_BASE_PATH=/models/diffsynth"
+- "TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1"
+- "TORCH_BLAS_PREFER_HIPBLASLT=0"
+# Demo knobs, forwarded from the host: VAR=... ryzers run /ryzers/demos/demo_*.sh
+- 'CKPT=${CKPT:-}'
+- 'DATASET=${DATASET:-}'
+- 'DATASET_STATS=${DATASET_STATS:-}'
+- 'MIXED_PRECISION=${MIXED_PRECISION:-}'
+- 'NUM_INFERENCE_STEPS=${NUM_INFERENCE_STEPS:-}'
+- 'REPLAN_STEPS=${REPLAN_STEPS:-}'
+- 'ACTION_HORIZON=${ACTION_HORIZON:-}'
+- 'NUM_STEPS_WAIT=${NUM_STEPS_WAIT:-}'
+- 'NUM_STEPS=${NUM_STEPS:-}'
+- 'NUM_VIDEOS=${NUM_VIDEOS:-}'
+- 'SEED=${SEED:-}'
+- 'TAG=${TAG:-}'
+- 'NUM_TASKS=${NUM_TASKS:-}'
+- 'NUM_TRIALS=${NUM_TRIALS:-}'
+- 'VISUALIZE_FUTURE=${VISUALIZE_FUTURE:-}'
+- 'TASKS=${TASKS:-}'
+- 'NUM_EPISODES=${NUM_EPISODES:-}'
+
+volume_mappings:
+- "$PWD/workspace/fastwam/outputs:/outputs"
+- "$PWD/workspace/fastwam/models:/models"
+- "$PWD/workspace/.cache/huggingface:/root/.cache/huggingface"
