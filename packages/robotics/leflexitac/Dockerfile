@@ -33,7 +33,7 @@ RUN git clone "${LEFLEXITAC_REPO}" lerobot_tactile && \
     grep -q '"torch>=2.2.1,<2.13.0"' pyproject.toml && \
     grep -q '"torchvision>=0.21.0,<0.28.0"' pyproject.toml && \
     grep -q '"torchcodec>=0.2.1,<0.13.0;' pyproject.toml && \
-    pip install --no-cache-dir -e ".[feetech,smolvla]"
+    pip install --no-cache-dir -e ".[feetech,smolvla]" "transformers==5.3.0"
 
 # Tk backend for matplotlib, used by the flexitac-heatmap live preview.
 RUN apt-get update && apt-get install -y --no-install-recommends python3-tk \
