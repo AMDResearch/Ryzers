@@ -137,6 +137,8 @@ You can preview the FlexiTac sensor on its own with:
 flexitac-heatmap --port /dev/ttyUSB_flexitac
 ```
 
+<img src="images/leflexitac_tactile_preview_so101.gif">
+
 #### Record a dataset
 
 Adjust dataset parameters like number of episodes or durations as needed for your task.
@@ -173,6 +175,8 @@ python -m lerobot.scripts.lerobot_dataset_viz_tactile \
     --save 1 \
     --output-dir /ryzers/outputs/viz
 ```
+
+<img src="images/leflexitac_record_dataset_so101.gif">
 
 ### 4. Train a policy
 
@@ -315,6 +319,8 @@ lerobot-record \
 ```
 
 Observe your arm doing its tasks autonomously!
+
+<img src="images/leflexitac_evaluating_act_policy_so101.gif">
 
 Now you are well equipped to run the LeFlexiTac stack on your Strix Halo machine. Try tackling different tasks, collect more data or explore other policies - have fun!
 
