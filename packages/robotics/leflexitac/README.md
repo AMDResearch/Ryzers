@@ -77,11 +77,13 @@ Your USB serial ports should mount exactly as specified. E.g. the robot and tele
 
 #### Camera
 
-In the docker container, list the cameras (one line each) and set the variables used by the commands below. Replace `<your-camera>` with the line of your camera:
+In the docker container, list the cameras (one line each):
 
 ```bash
 ls /dev/v4l/by-id/*-video-index0
 ```
+
+Set the variables used by the commands below. **Replace `<your-camera>` with the full path of your camera from the list above**, e.g. `/dev/v4l/by-id/usb-046d_C270_HD_WEBCAM_12345678-video-index0`:
 
 ```bash
 CAMERA='{top: {"type": "opencv", "index_or_path": "<your-camera>", "backend": "V4L2", "width": 640, "height": 480, "fps": 30}}'
@@ -115,6 +117,8 @@ lerobot-calibrate \
 #### Teleoperation (optional)
 
 Before starting any data collection tasks you can make sure your setup works by running `lerobot-teleoperate`. We will re-use a lot of these parameters in `lerobot-record`.
+
+The FlexiTac baseline is measured when a command starts: keep the gripper open and not touching anything every time you start `lerobot-teleoperate` or `lerobot-record`.
 
 ```bash
 lerobot-teleoperate \
@@ -155,32 +159,27 @@ lerobot-record \
     --teleop.type=so101_leader \
     --teleop.port=/dev/ttyACM_leader \
     --teleop.id=leader_arm \
-    --play_sounds=false \
     --dataset.repo_id=local/my_dataset \
-    --dataset.single_task="grip and release" \
-    --dataset.num_episodes=2 \
-    --dataset.episode_time_s=10 \
-    --dataset.reset_time_s=5 \
-    --dataset.fps=30 \
+    --dataset.num_episodes=50 \
+    --dataset.episode_time_s=25 \
+    --dataset.reset_time_s=15 \
+    --dataset.single_task="insert the test tube into the rack" \
     --dataset.push_to_hub=false
 ```
 
-You can later visualize individual episodes in your collected dataset, with the tactile map, using `lerobot_dataset_viz_tactile`. You can do this with local cached dataset - no need to upload anything online.
+You can later visualize individual episodes in your collected dataset, with the tactile map, using `lerobot_dataset_viz_tactile`. You can do this with local cached dataset.
 
 ```bash
 python -m lerobot.scripts.lerobot_dataset_viz_tactile \
     --repo-id local/my_dataset \
-    --root /root/.cache/huggingface/lerobot/local/my_dataset \
-    --episode-index 0 \
-    --save 1 \
-    --output-dir /ryzers/outputs/viz
+    --episode-index 0
 ```
 
 <img src="images/leflexitac_record_dataset_so101.gif">
 
 ### 4. Train a policy
 
-Using the collected dataset you can use it to train a policy like [ACT](https://github.com/tonyzhaozh/act), Diffusion Policy or [SmolVLA](https://huggingface.co/lerobot/smolvla_base), with the tactile map as an extra input. Adjust training parameters as required for your policy and dataset. The commands below only run 20 steps.
+Using the collected dataset you can use it to train a policy like [ACT](https://github.com/tonyzhaozh/act), Diffusion Policy or [SmolVLA](https://huggingface.co/lerobot/smolvla_base), with the tactile map as an extra input. The commands below use the training parameters of the [LeFlexiTac guide](https://tna001-ai.github.io/LeFlexiTac/docs.html), adjust them as required for your policy and dataset.
 
 ACT:
 
@@ -190,14 +189,10 @@ lerobot-train \
     --policy.type=act \
     --policy.use_tactile=true \
     --policy.tactile_features='["observation.tactile.primary"]' \
-    --policy.device=cuda \
+    --policy.n_tactile_tokens=4 \
     --policy.push_to_hub=false \
     --output_dir=/ryzers/outputs/train/my_act \
-    --job_name=my_act \
-    --batch_size=4 \
-    --steps=20 \
-    --save_freq=20 \
-    --wandb.enable=false
+    --batch_size=32
 ```
 
 Diffusion Policy:
@@ -208,43 +203,39 @@ lerobot-train \
     --policy.type=diffusion \
     --policy.use_tactile=true \
     --policy.tactile_features='["observation.tactile.primary"]' \
-    --policy.device=cuda \
+    --policy.tactile_feature_dim=64 \
+    --policy.resize_shape='[144,192]' \
+    --policy.use_amp=true \
+    --policy.frame_stride=3 \
     --policy.push_to_hub=false \
     --output_dir=/ryzers/outputs/train/my_dp \
-    --job_name=my_dp \
-    --batch_size=4 \
-    --steps=20 \
-    --save_freq=20 \
-    --wandb.enable=false
+    --batch_size=16 \
+    --steps=200000
 ```
 
 SmolVLA:
 
 ```bash
 lerobot-train \
-    --dataset.repo_id=local/my_dataset \
     --policy.path=lerobot/smolvla_base \
+    --dataset.repo_id=local/my_dataset \
     --rename_map='{"observation.images.top": "observation.images.camera1"}' \
     --policy.empty_cameras=2 \
     --policy.use_tactile=true \
     --policy.tactile_features='["observation.tactile.primary"]' \
-    --policy.n_tactile_tokens=1 \
-    --policy.tactile_feature_dim=256 \
-    --policy.device=cuda \
+    --policy.n_tactile_tokens=4 \
+    --policy.frame_stride=3 \
     --policy.push_to_hub=false \
     --output_dir=/ryzers/outputs/train/my_smolvla \
-    --job_name=my_smolvla \
-    --batch_size=2 \
-    --steps=20 \
-    --save_freq=20 \
-    --wandb.enable=false
+    --batch_size=64 \
+    --steps=40000
 ```
 
 ### 5. Run inference
 
-Use `lerobot-record` with `--policy.path` to deploy the trained policy. The dataset name must start with `eval_`, and `episode_time_s` has to be longer than the first inference (10 to 25 s).
+Use `lerobot-record` with `--policy.path` to deploy the trained policy. The dataset name must start with `eval_`, and `episode_time_s` has to be longer than the first inference (10 to 25 s). Change the name in `--dataset.repo_id` every time you run a command again, it fails if the dataset already exists.
 
-**The follower moves by itself, and falls as soon as the command ends:** start from the folded rest pose, keep your hands away from the gripper and the follower's power supply within reach. `--robot.max_relative_target=2` limits how far each joint can move per step.
+**The follower moves by itself, and falls as soon as the command ends:** start from the folded rest pose, keep your hands away from the gripper and the follower's power supply within reach.
 
 ACT:
 
@@ -253,16 +244,12 @@ lerobot-record \
     --robot.type=so_tactile_follower \
     --robot.port=/dev/ttyACM_follower \
     --robot.id=follower_arm \
-    --robot.max_relative_target=2 \
     --robot.cameras="$CAMERA" \
     --robot.tactile_sensors="$TACTILE" \
-    --play_sounds=false \
     --dataset.repo_id=local/eval_my_act \
-    --dataset.single_task="grip and release" \
     --dataset.num_episodes=1 \
     --dataset.episode_time_s=30 \
-    --dataset.reset_time_s=1 \
-    --dataset.fps=30 \
+    --dataset.single_task="insert the test tube into the rack" \
     --dataset.push_to_hub=false \
     --policy.path=/ryzers/outputs/train/my_act/checkpoints/last/pretrained_model
 ```
@@ -274,20 +261,17 @@ lerobot-record \
     --robot.type=so_tactile_follower \
     --robot.port=/dev/ttyACM_follower \
     --robot.id=follower_arm \
-    --robot.max_relative_target=2 \
     --robot.cameras="$CAMERA" \
     --robot.tactile_sensors="$TACTILE" \
-    --play_sounds=false \
     --dataset.repo_id=local/eval_my_dp \
-    --dataset.single_task="grip and release" \
+    --dataset.fps=10 \
     --dataset.num_episodes=1 \
     --dataset.episode_time_s=30 \
-    --dataset.reset_time_s=1 \
-    --dataset.fps=30 \
+    --dataset.single_task="insert the test tube into the rack" \
     --dataset.push_to_hub=false \
     --policy.path=/ryzers/outputs/train/my_dp/checkpoints/last/pretrained_model \
     --policy.noise_scheduler_type=DDIM \
-    --policy.num_inference_steps=6
+    --policy.num_inference_steps=16
 ```
 
 SmolVLA needs the camera to be named `camera1`, set it first:
@@ -303,17 +287,13 @@ lerobot-record \
     --robot.type=so_tactile_follower \
     --robot.port=/dev/ttyACM_follower \
     --robot.id=follower_arm \
-    --robot.max_relative_target=2 \
     --robot.cameras="$CAMERA1" \
     --robot.tactile_sensors="$TACTILE" \
-    --policy.empty_cameras=2 \
-    --play_sounds=false \
     --dataset.repo_id=local/eval_my_smolvla \
-    --dataset.single_task="grip and release" \
+    --dataset.fps=10 \
     --dataset.num_episodes=1 \
     --dataset.episode_time_s=30 \
-    --dataset.reset_time_s=1 \
-    --dataset.fps=10 \
+    --dataset.single_task="insert the test tube into the rack" \
     --dataset.push_to_hub=false \
     --policy.path=/ryzers/outputs/train/my_smolvla/checkpoints/last/pretrained_model
 ```
@@ -342,6 +322,11 @@ If you run into motor bus timeout issues, you may need to increase the number of
 ```bash
 find . -type f -name "*.py" -exec sed -i.bak 's/num_retry: int = 0/num_retry: int = 10/g' {} +
 ```
+
+### Weak or missing tactile signal
+
+- Mount the FlexiTac pad on a rigid surface, a soft backing weakens the signal.
+- Squeezing too hard can make the signal disappear. Close the gripper only as far as needed to hold the object, and restart the command to measure a new baseline.
 
 ### Camera issues
 
