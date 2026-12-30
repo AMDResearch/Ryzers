@@ -35,6 +35,12 @@ RUN git clone "${LEFLEXITAC_REPO}" lerobot_tactile && \
     grep -q '"torchcodec>=0.2.1,<0.13.0;' pyproject.toml && \
     pip install --no-cache-dir -e ".[feetech,smolvla]" "transformers==5.3.0"
 
+# The tactile map is recorded already normalized to 0-1, but the dataset viewer
+# divides it by 30 again and shows an almost blank map. Display only.
+RUN f=src/lerobot/scripts/lerobot_dataset_viz_tactile.py && cd lerobot_tactile && \
+    sed -i 's/^TACTILE_NOISE_SCALE = 30.0$/TACTILE_NOISE_SCALE = 1.0/' $f && \
+    grep -q '^TACTILE_NOISE_SCALE = 1.0$' $f
+
 # Tk backend for matplotlib, used by the flexitac-heatmap live preview.
 RUN apt-get update && apt-get install -y --no-install-recommends python3-tk \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
