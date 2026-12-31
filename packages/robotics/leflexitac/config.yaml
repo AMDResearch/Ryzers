@@ -1,0 +1,31 @@
+# Copyright(C) 2026 Advanced Micro Devices, Inc. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+### ryzers build options
+
+# LeFlexiTac revision to install (https://github.com/TNA001-AI/lerobot_tactile)
+build_arguments:
+- "LEFLEXITAC_COMMIT=6e59779ac4a711155474477e7ab6997d7160ead0"
+
+### ryzers run options
+
+# Weights & Biases is disabled. Uncomment to set your Hugging Face token (needed to
+# upload a dataset with --dataset.push_to_hub=true)
+environment_variables:
+- "WANDB_MODE=disabled"
+- "HF_HUB_DISABLE_TELEMETRY=1"
+# - "HF_TOKEN=your_token_here"
+
+# Make sure calibration, datasets and checkpoints are persistent after ryzer exit
+volume_mappings:
+- "$PWD/workspace/leflexitac/huggingface:/root/.cache/huggingface"
+- "$PWD/workspace/leflexitac/outputs:/ryzers/outputs"
+
+# Serial devices (arms, FlexiTac) and cameras: the host /dev is visible in the container, and only
+# serial (ttyACM, ttyUSB) and video devices may be opened. No device needs to exist when the
+# container starts, and devices can be unplugged and plugged back without restarting it.
+docker_extra_run_flags: >-
+  -v /dev:/dev
+  --device-cgroup-rule='c 166:* rmw'
+  --device-cgroup-rule='c 188:* rmw'
+  --device-cgroup-rule='c 81:* rmw'
